@@ -105,7 +105,7 @@ function venv
     if test -n "$envpath"
         printf '%s %s  (%s)\n' (_vw_green 'Activating existing env:') "$name" "$envpath"
     else
-        set envpath "$VENV_HOME/$name"
+        set envpath "$PWD/venv"
         printf '%s %s  ->  %s\n' (_vw_yellow 'Creating new env:') "$name" "$envpath"
         python3 -m venv "$envpath"
         or begin

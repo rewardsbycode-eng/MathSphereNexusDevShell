@@ -104,7 +104,7 @@ venv() {
     if [[ -n "$envpath" ]]; then
         echo "$(_vw_green "Activating existing env:") $name  ($envpath)"
     else
-        envpath="$VENV_HOME/$name"
+        envpath="$PWD/venv"
         echo "$(_vw_yellow "Creating new env:") $name  ->  $envpath"
         python3 -m venv "$envpath" || { echo "$(_vw_red "Failed to create env.")"; return 1; }
     fi
