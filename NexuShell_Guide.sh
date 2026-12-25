@@ -305,6 +305,14 @@ say "  either one and everything works. Suggestions put what was learned"
 say "  in the shell you are standing in first - fixed rules over your"
 say "  own usage, never a guess. nexus smart shows the learning."
 
+if [ -f "$SRC/ble-offer-step.sh" ]; then
+    say ""
+    # Optional integration: declining or missing build tools never stops setup.
+    # shellcheck disable=SC1091
+    . "$SRC/ble-offer-step.sh"
+    ble_offer || true
+fi
+
 # ---------------------------------------------------------------
 # Step 5 - the hallmark: the starter environment
 # ---------------------------------------------------------------

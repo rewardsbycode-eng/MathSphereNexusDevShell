@@ -32,7 +32,7 @@ NexuShell works in two shells, and the choice is yours. Everything underneath is
 
 ### Ghost text in bash, with ble.sh
 
-bash's own line editor cannot draw gray text after the cursor. [ble.sh](https://github.com/akinomyoga/ble.sh) — a line editor for bash, installed separately — can, and when it is loaded, NexuShell becomes its first suggestion source: the gray text as you type is NexuShell's ranked pick, and ble.sh's own history and syntax suggestions fill in when NexuShell has none. **Right** or **End** accepts it, **Alt+f** one word. Load ble.sh *before* NexuShell in `~/.bashrc`:
+bash's own line editor cannot draw gray text after the cursor. [ble.sh](https://github.com/akinomyoga/ble.sh) — the Bash Line Editor by akinomyoga (BSD-3-Clause license), installed separately — can, and when it is loaded, NexuShell becomes its first suggestion source: the gray text as you type is NexuShell's ranked pick, and ble.sh's own history and syntax suggestions fill in when NexuShell has none. **Right** or **End** accepts it, **Alt+f** one word. Load ble.sh *before* NexuShell in `~/.bashrc`:
 
 ```
 [[ $- == *i* ]] && source ~/.local/share/blesh/ble.sh --noattach   # first line
@@ -40,7 +40,7 @@ bash's own line editor cannot draw gray text after the cursor. [ble.sh](https://
 [[ ${BLE_VERSION-} ]] && ble-attach                                 # last line
 ```
 
-ble.sh changes how bash's line editing feels overall, which is why NexuShell never installs it for you.
+ble.sh changes how bash's line editing feels overall, which is why NexuShell never bundles it or installs it silently. `NexuShell_Guide.sh` detects ble.sh and offers to install it from its official repository only with your clear yes (`ble-offer-step.sh`), checking `git`, `make`, and `gawk` before cloning and taking a timestamped backup before wiring both lines into `~/.bashrc`. Without it, every other feature works; bash suggestions remain available with **Alt+g** and **Ctrl+R**.
 
 When NexuShell activates, it shows you an activation card — every feature, with its state on your machine. This is the card (the fish card names the ghost text and the bash face; the bash card names Alt+g, ghost text through ble.sh, the keys, and the fish face):
 
@@ -145,7 +145,7 @@ Everything the Arbiter keeps lives in one place: `~/.nexushell/arbiter/` — `se
 
 ## Status
 
-Every part is proven by a test loop in this repository, each run against a throwaway HOME. GitHub Actions runs all twelve on every push and pull request, on Ubuntu with fish installed. Run any one by hand with `bash <loop>`; checks that need fish are marked NOT RUN without it, never passed silently.
+Every part is proven by a test loop in this repository, each run against a throwaway HOME. GitHub Actions runs all thirteen on every push and pull request, on Ubuntu with fish installed. Run any one by hand with `bash <loop>`; checks that need fish are marked NOT RUN without it, never passed silently.
 
 | Loop | What it proves | Checks |
 |---|---|---|
@@ -153,15 +153,16 @@ Every part is proven by a test loop in this repository, each run against a throw
 | `nexushell-fish-test-loop.sh` | fish-sync and the fish face, in a real fish | 25 |
 | `nexushell-arbiter-test-loop.sh` | seal, verify, lock, unlock, rollback, audit | 34 |
 | `nexushell-phases-test-loop.sh` | project books, the activation card, install/uninstall | 53 |
-| `nexushell-guide-test-loop.sh` | the guided setup | 39 |
-| `nexushell-fish-wizard-test-loop.sh` | the fish venv wizard and the card in both faces | 29 |
+| `nexushell-guide-test-loop.sh` | the guided setup | 40 |
+| `nexushell-fish-wizard-test-loop.sh` | the fish venv wizard and the card in both faces | 33 |
 | `nexushell-smart-test-loop.sh` | the Smart Mechanism: tagging, ranking, `smart`, `form` | 56 |
 | `nexushell-hardening-test-loop.sh` | seal hashes, owner-only files | 16 |
 | `nexushell-memory-test-loop.sh` | memory books, knowledge, datasets, capture, config | 127 |
 | `nexushell-station-test-loop.sh` | the Configuration Station | 121 |
 | `nexushell-integrity-test-loop.sh` | concurrent writes, atomic rewrites, privacy in both faces, the XDG fish config | 24 |
 | `nexushell-keys-test-loop.sh` | the suggestion index, the bash and fish keys, ghost text through ble.sh, live fish sync | 19 |
+| `nexushell-ble-test-loop.sh` | the optional ble.sh offer, preflight, `~/.bashrc` wiring, and idempotency | 21 |
 
-Total: 568 checks, all green with fish installed (the real-ble.sh check runs in CI, which builds ble.sh).
+Total: 594 checks, all green with fish installed (the real-ble.sh check runs in CI, which builds ble.sh).
 
 Generous software, with built-in privacy.

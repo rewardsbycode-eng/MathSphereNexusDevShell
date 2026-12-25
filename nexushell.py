@@ -3283,6 +3283,25 @@ def cmd_circuit(rest):
             proc.wait(timeout=5)
         return "the station component binds 127.0.0.1, refuses without its token, and answers with it"
 
+    def s_ble_offer():
+        bhome = os.path.join(sb, "ble-home")
+        os.makedirs(bhome, exist_ok=True)
+        with open(os.path.join(bhome, ".bashrc"), "w", encoding="utf-8") as f:
+            f.write("# >>> nexushell >>>\n# <<< nexushell <<<\n")
+        env = dict(base_env)
+        env.update({"HOME": bhome, "NEXUSHELL_HOME": os.path.join(bhome, ".nexushell")})
+        script = (
+            f'. "{os.path.join(tree, "ble-offer-step.sh")}"\n'
+            'ble_detect && exit 3\n'
+            'ble_wire_bashrc >/dev/null || exit 4\n'
+            'ble_wire_bashrc >/dev/null || exit 5\n'
+            '[ "$(grep -c \'blesh/ble.sh\' "$HOME/.bashrc")" = "1" ] || exit 6\n'
+            '[ "$(grep -c \'ble-attach\' "$HOME/.bashrc")" = "1" ] || exit 7\n'
+        )
+        code, out, err = _ckt_run(["bash", "--norc", "-c", script], env)
+        _ckt_need(code == 0, f"ble-offer-step exit {code}: {err.strip()[:160]!r}")
+        return "detects absent ble.sh and wires --noattach and ble-attach idempotently"
+
     surface_checks = {
         "nexushell.bash": ("bash face", s_bash_face),
         "nexushell-station.py": ("station", s_station),
@@ -3290,6 +3309,7 @@ def cmd_circuit(rest):
         "venv-wizard.sh": ("venv wizard (bash)", s_wizard_bash),
         "venv-wizard.fish": ("venv wizard (fish)", s_wizard_fish),
         "NexuShell_Guide.sh": ("guide", s_guide),
+        "ble-offer-step.sh": ("ble.sh offer (optional)", s_ble_offer),
         "install.sh": ("install + uninstall", s_install),
         "uninstall.sh": ("install + uninstall", s_install),
     }

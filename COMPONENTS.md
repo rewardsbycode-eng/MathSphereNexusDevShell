@@ -524,6 +524,25 @@ themselves with `history append`). Checks that need fish or `script` are NOT RUN
 them.
 **Current result: 18 passed, 0 failed, 1 not run here (K8 needs ble.sh); 19/19 in CI.**
 
+### `nexushell-ble-test-loop.sh` — optional `ble.sh` offer and wiring
+
+21 checks (B1–B9) against the real `ble-offer-step.sh`: absent/present
+detection, wiring `--noattach` directly before `# >>> nexushell >>>`
+(ignoring earlier comments) and appending `ble-attach` as the last
+line, timestamped `.bashrc.ble-bak-*` backups, re-run idempotency,
+missing `~/.bashrc`, preflight stopping honestly when `git`, `make`, or
+`gawk` are missing without touching `~/.bashrc`, and decline/EOF
+skipping cleanly with exit 0. Never clones or installs anything.
+**Current result: 21 passed, 0 failed.**
+
+---
+
+## Optional third-party integrations
+
+| Component | Purpose | Author | License | Source | Integration |
+|---|---|---|---|---|---|
+| ble.sh (optional) | Bash ghost text | akinomyoga | BSD-3-Clause | https://github.com/akinomyoga/ble.sh | Detected and offered by `ble-offer-step.sh` in `NexuShell_Guide.sh`; never bundled, never silent |
+
 ---
 
 Generous software, with built-in privacy.

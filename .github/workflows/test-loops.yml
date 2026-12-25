@@ -24,6 +24,7 @@ jobs:
           - nexushell-station-test-loop.sh
           - nexushell-integrity-test-loop.sh
           - nexushell-keys-test-loop.sh
+          - nexushell-ble-test-loop.sh
     steps:
       - uses: actions/checkout@v5
       - name: Install fish
