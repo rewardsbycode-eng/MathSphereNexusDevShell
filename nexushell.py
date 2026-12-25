@@ -3194,34 +3194,38 @@ def cmd_circuit(rest):
         return "the face loads whole, nexus answers, and the postexec recorder records (via its event)"
 
     def s_wizard_bash():
+        proj = os.path.join(sbhome, "proj-bash")
+        os.makedirs(proj, exist_ok=True)
         script = (
             'export HOME="$1" NEXUSHELL_HOME="$1/.nexushell"\n'
             '. "$NEXUSHELL_HOME/venv-wizard.sh"\n'
             'venv cktwizard >/dev/null 2>&1 || exit 3\n'
-            '[ -d "$HOME/.virtualenvs/cktwizard" ] || exit 4\n'
+            '[ -d "$PWD/venv" ] || exit 4\n'
             'venvls | grep -q cktwizard || exit 5\n'
             'deactivate >/dev/null 2>&1\n'
             'printf "y\\n" | venvrm cktwizard >/dev/null 2>&1\n'
-            '[ ! -d "$HOME/.virtualenvs/cktwizard" ] || exit 6\n'
+            '[ ! -d "$PWD/venv" ] || exit 6\n'
         )
         code, out, err = _ckt_run(["bash", "--norc", "-c", script, "circuit", sbhome],
-                                  dict(base_env))
+                                  dict(base_env), cwd=proj)
         _ckt_need(code == 0, f"bash wizard script exit {code}: {err.strip()[:160]!r}")
-        return "venv creates, venvls lists, venvrm removes behind its confirmation"
+        return "venv creates ./venv, venvls lists by pyvenv.cfg prompt, venvrm removes behind its confirmation"
 
     def s_wizard_fish():
+        proj = os.path.join(sbhome, "proj-fish")
+        os.makedirs(proj, exist_ok=True)
         script = (
             'source $NEXUSHELL_HOME/venv-wizard.fish\n'
             'venv cktwizardf >/dev/null 2>&1; or exit 3\n'
-            'test -d $HOME/.virtualenvs/cktwizardf; or exit 4\n'
+            'test -d "$PWD/venv"; or exit 4\n'
             'venvls | string match -q "*cktwizardf*"; or exit 5\n'
             'deactivate >/dev/null 2>&1\n'
             'echo y | venvrm cktwizardf >/dev/null 2>&1\n'
-            'test ! -d $HOME/.virtualenvs/cktwizardf; or exit 6\n'
+            'test ! -d "$PWD/venv"; or exit 6\n'
         )
-        code, out, err = _ckt_run(["fish", "-c", script], dict(base_env))
+        code, out, err = _ckt_run(["fish", "-c", script], dict(base_env), cwd=proj)
         _ckt_need(code == 0, f"fish wizard script exit {code}: {err.strip()[:160]!r}")
-        return "venv creates, venvls lists, venvrm removes behind its confirmation"
+        return "venv creates ./venv, venvls lists by pyvenv.cfg prompt, venvrm removes behind its confirmation"
 
     def s_guide():
         ghome = os.path.join(sb, "guide-home")
@@ -3234,7 +3238,7 @@ def cmd_circuit(rest):
                                   env, stdin_text="\n\n\n\n\n\n\n\n")
         _ckt_need(code == 0, f"guide exit {code}: {err.strip()[:160]!r}")
         _ckt_need("NexuShell Activated" in out, "the guide did not reach its activation card")
-        _ckt_need(os.path.isdir(os.path.join(ghome, ".virtualenvs", "NexuShell")),
+        _ckt_need(os.path.isdir(os.path.join(ghome, ".nexushell", "starter", "venv")),
                   "the guide's starter environment is missing")
         return "the guided setup runs end to end in a fresh home (finale circuit suppressed inside a circuit run)"
 

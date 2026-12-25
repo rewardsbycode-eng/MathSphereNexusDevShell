@@ -66,8 +66,9 @@ point with Ctrl+C - a half-finished setup leaves nothing broken.
   5. THE STARTER ENVIRONMENT. The venv wizard that rides inside
      NexuShell creates one starter environment named NexuShell,
      so the environment list has something real in it and you
-     can see the wizard work. It lives in ~/.virtualenvs, and
-     you can remove it any time with: venvrm NexuShell
+     can see the wizard work. It lives at $DEST/starter/venv
+     (never inside this repository), and you can remove it any
+     time with: venvrm NexuShell
 
   6. THE TOUR. With everything in place, the guide walks through
      what else NexuShell does: the Arbiter that guards your memory
@@ -311,25 +312,29 @@ say ""
 say "Step 5 of 7 - the starter environment"
 
 VENV_STATE="skipped"
+STARTER_DIR="$DEST/starter"
+STARTER_ENV="$STARTER_DIR/venv"
 STARTER_PREEXISTED=0
-[ -d "$HOME/.virtualenvs/NexuShell" ] && STARTER_PREEXISTED=1
+[ -d "$STARTER_ENV" ] && STARTER_PREEXISTED=1
+_GUIDE_OLD_PWD="$PWD"
 
-if venv NexuShell; then
+if mkdir -p "$STARTER_DIR" && cd "$STARTER_DIR" && venv NexuShell; then
     if [ "$STARTER_PREEXISTED" = "1" ]; then
         say "  The starter environment NexuShell was already there -"
-        say "  you are standing in it now (in this guide's shell)."
+        say "  you are standing in it now (at $STARTER_ENV)."
         VENV_STATE="already there, now active"
     else
-        say "  The starter environment NexuShell is created -"
+        say "  The starter environment NexuShell is created at $STARTER_ENV -"
         say "  you are standing in it now (in this guide's shell)."
         VENV_STATE="created, now active"
     fi
 else
     say "  The starter environment could not be created - python3 -m venv"
     say "  failed on this machine. NexuShell itself is fully installed;"
-    say "  create an environment any time with: venv <name>"
+    say "  create an environment any time with: venv [name]"
     VENV_STATE="skipped (venv creation failed)"
 fi
+cd "$_GUIDE_OLD_PWD" || true
 
 # ---------------------------------------------------------------
 # Step 6 - the tour: what else it does (teaching only - this step

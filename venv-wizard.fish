@@ -1,7 +1,7 @@
 # ============================================================
 #  Virtualenv Wizard  (fish port of venv-wizard.sh)
 #  Commands:
-#    venv <name>   create + activate, or activate if exists
+#    venv [name]   create ./venv + activate, or activate if exists
 #    list          numbered menu; pick by number or name
 #    venvrm <name> delete an env (confirmation required)
 #    venvls        plain list (script-friendly)
@@ -12,11 +12,9 @@
 #  machinery shows the (name) marker in fish.
 # ============================================================
 
-# Where NEW envs get created
-set -gx VENV_HOME "$HOME/.virtualenvs"
-mkdir -p "$VENV_HOME"
-
-# Where to LOOK for existing envs (searched recursively).
+# Where to LOOK for existing envs (searched recursively, plus $PWD/venv).
+# New envs always live at $PWD/venv inside the current project folder;
+# legacy central folders remain readable here and are never created.
 set -gx VENV_SEARCH_DIRS "$HOME/.virtualenvs" "$HOME/venvs" "$HOME"
 
 # --- color helpers ---
@@ -33,45 +31,88 @@ function _vw_bold
     printf '\033[1m%s\033[0m' "$argv[1]"
 end
 
+# Read the prompt name recorded in pyvenv.cfg, if present.
+function _venv_cfg_prompt
+    set -l cfg "$argv[1]/pyvenv.cfg"
+    test -f "$cfg"; or return 1
+    while read -l line
+        set -l m (string match -r '^[[:space:]]*prompt[[:space:]]*=[[:space:]]*(.*)$' -- "$line")
+        if test (count $m) -ge 2
+            set -l val (string trim -- "$m[2]")
+            if string match -qr "^'.*'\$" -- "$val"; and test (string length -- "$val") -ge 2
+                set val (string sub -s 2 -e -1 -- "$val")
+            else if string match -qr '^".*"$' -- "$val"; and test (string length -- "$val") -ge 2
+                set val (string sub -s 2 -e -1 -- "$val")
+            end
+            if test -n "$val"
+                printf '%s\n' "$val"
+                return 0
+            end
+        end
+    end < "$cfg"
+    return 1
+end
+
+# Derive the friendly display name for a venv path.
+function _venv_name_for_path
+    set -l path "$argv[1]"
+    set -l base (basename "$path")
+    set -l parent (basename (dirname "$path"))
+    switch "$base"
+        case venv env .venv virtualenv
+            set -l prompt (_venv_cfg_prompt "$path")
+            if test $status -eq 0; and test -n "$prompt"
+                printf '%s\n' "$prompt"
+            else
+                printf '%s\n' "$parent"
+            end
+        case '*'
+            printf '%s\n' "$base"
+    end
+end
+
+function _venv_add_env
+    set -l path "$argv[1]"
+    set -l name (_venv_name_for_path "$path")
+    switch "$name"
+        case list venv venvrm venvls deactivate activate ''
+            return 0
+    end
+    contains -- "$name" $_VENV_NAMES; and return 0
+    set -ga _VENV_NAMES "$name"
+    set -ga _VENV_PATHS "$path"
+end
+
 # ------------------------------------------------------------
 # _venv_scan  (internal)
-#   Scans VENV_SEARCH_DIRS for */bin/activate, computes a
-#   friendly name, dedupes, and fills the globals:
+#   Checks $PWD/venv first, then scans VENV_SEARCH_DIRS for
+#   */bin/activate, computes a friendly name, dedupes, and fills:
 #     _VENV_NAMES  (display names)
 #     _VENV_PATHS  (full env paths, parallel list)
 #   Rules for the name:
 #     - folder basename is used normally
-#     - if basename is generic (venv, env, .venv), use the
-#       PARENT folder name instead (project name)
+#     - if basename is generic (venv, env, .venv, virtualenv), use
+#       prompt = from pyvenv.cfg if set, else the PARENT folder name
 #     - skip reserved names that would collide with a command
 # ------------------------------------------------------------
 function _venv_scan
     set -g _VENV_NAMES
     set -g _VENV_PATHS
+
+    if test -f "$PWD/venv/bin/activate"
+        _venv_add_env "$PWD/venv"
+    end
+
     for root in $VENV_SEARCH_DIRS
         test -d "$root"; or continue
         for act in (find "$root" -type f -path '*/bin/activate' -not -path '*/.git/*' 2>/dev/null)
-            set -l path (string replace -r '/bin/activate$' '' -- "$act")
-            set -l base (basename "$path")
-            set -l parent (basename (dirname "$path"))
-            set -l name "$base"
-            switch "$base"
-                case venv env .venv virtualenv
-                    set name "$parent"
-            end
-            switch "$name"
-                case list venv venvrm venvls deactivate activate ''
-                    continue
-            end
-            contains -- "$name" $_VENV_NAMES; and continue
-            set -ga _VENV_NAMES "$name"
-            set -ga _VENV_PATHS "$path"
+            _venv_add_env (string replace -r '/bin/activate$' '' -- "$act")
         end
     end
 end
 
 # ------------------------------------------------------------
-# venv <name>
+# venv [name]
 # ------------------------------------------------------------
 function venv
     set -l name ""
@@ -80,14 +121,11 @@ function venv
     end
 
     if test -z "$name"
-        echo "usage: venv <name>"
-        echo "  Create a new env, or activate an existing one by name."
-        echo "  Tip: run 'list' to see and pick from your envs."
-        return 1
+        set name (basename "$PWD")
     end
 
     switch "$name"
-        case list venv venvrm venvls deactivate activate
+        case list venv venvrm venvls deactivate activate ''
             echo (_vw_red 'Error:') "'$name' is reserved. Pick another name."
             return 1
     end
@@ -106,8 +144,13 @@ function venv
         printf '%s %s  (%s)\n' (_vw_green 'Activating existing env:') "$name" "$envpath"
     else
         set envpath "$PWD/venv"
+        if test -e "$envpath"
+            set -l existing_name (_venv_name_for_path "$envpath")
+            echo (_vw_red 'Error:') "$envpath already exists (named '$existing_name'). Activate it with 'venv $existing_name' or remove it first."
+            return 1
+        end
         printf '%s %s  ->  %s\n' (_vw_yellow 'Creating new env:') "$name" "$envpath"
-        python3 -m venv "$envpath"
+        python3 -m venv --prompt "$name" "$envpath"
         or begin
             echo (_vw_red 'Failed to create env.')
             return 1
@@ -126,8 +169,8 @@ function list
 
     if test (count $_VENV_NAMES) -eq 0
         echo "No virtualenvs found in:"
-        printf '  %s\n' $VENV_SEARCH_DIRS
-        echo "Create one with: venv <name>"
+        printf '  %s\n' "$PWD/venv" $VENV_SEARCH_DIRS
+        echo "Create one with: venv [name]"
         return 1
     end
 

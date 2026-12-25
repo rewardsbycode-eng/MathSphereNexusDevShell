@@ -39,51 +39,65 @@ else
     OUT=$(frun 'functions -q venv; and functions -q list; and functions -q venvls; and functions -q venvrm; and echo wizard-ok')
     eq "W1 face loads the wizard (venv/list/venvls/venvrm)" "$OUT" "wizard-ok"
 
-    # W2 create + activate in fish
-    OUT=$(frun 'venv wizdemo')
+    # W2 create + activate in fish (inside a project folder under $H)
+    P1="$H/proj-one"; mkdir -p "$P1"
+    OUT=$(cd "$P1" && frun 'venv wizdemo')
     has "W2a creation is announced" "$OUT" "Creating new env:"
     has "W2b activation is announced" "$OUT" "Activated:"
-    [ -f "$H/.virtualenvs/wizdemo/bin/activate.fish" ] \
-        && ok "W2c the env exists, with its fish activation" \
-        || bad "W2c the env exists, with its fish activation"
-    OUT=$(frun 'venv wizdemo >/dev/null; echo $VIRTUAL_ENV')
-    eq "W2d VIRTUAL_ENV points at the env" "$OUT" "$H/.virtualenvs/wizdemo"
+    [ -f "$P1/venv/bin/activate.fish" ] \
+        && ok "W2c the env exists at ./venv, with its fish activation" \
+        || bad "W2c the env exists at ./venv, with its fish activation"
+    OUT=$(cd "$P1" && frun 'venv wizdemo >/dev/null; echo $VIRTUAL_ENV')
+    eq "W2d VIRTUAL_ENV points at ./venv" "$OUT" "$P1/venv"
 
     # W3 the marker: activated inside fish, shown exactly once
-    OUT=$(frun 'venv wizdemo >/dev/null; fish_prompt | string collect')
+    OUT=$(cd "$P1" && frun 'venv wizdemo >/dev/null; fish_prompt | string collect')
     eq "W3 marker (wizdemo) appears exactly once in the prompt" \
        "$(count_of "$OUT" '(wizdemo)')" "1"
 
-    # W4 venvls names the env
-    OUT=$(frun 'venvls')
+    # W4 venvls names the env from pyvenv.cfg prompt
+    OUT=$(cd "$P1" && frun 'venvls')
     has "W4 venvls lists wizdemo" "$OUT" "wizdemo"
 
-    # W5 a second env, and list pick-by-number switches to it
-    frun 'venv wiztwo >/dev/null; deactivate' >/dev/null
+    # W5 a second env in another project folder, and list pick-by-number switches to it
+    P2="$H/proj-two"; mkdir -p "$P2"
+    (cd "$P2" && frun 'venv wiztwo >/dev/null; deactivate' >/dev/null)
     NUM=$(frun 'venvls' | grep -n -x 'wiztwo' | cut -d: -f1)
     OUT=$(printf '%s\n' "$NUM" | "${FENV[@]}" "$FISH" -c 'source $NEXUSHELL_HOME/nexushell.fish; list >/dev/null; echo $VIRTUAL_ENV')
-    eq "W5 list pick-by-number activates wiztwo" "$OUT" "$H/.virtualenvs/wiztwo"
+    eq "W5 list pick-by-number activates wiztwo" "$OUT" "$P2/venv"
 
     # W6 venvrm: blank confirmation keeps it, y removes it
     OUT=$(printf '\n' | "${FENV[@]}" "$FISH" -c 'source $NEXUSHELL_HOME/nexushell.fish; venvrm wiztwo')
     has "W6a blank confirmation cancels" "$OUT" "Cancelled."
-    [ -d "$H/.virtualenvs/wiztwo" ] && ok "W6b the env survives a blank confirmation" \
+    [ -d "$P2/venv" ] && ok "W6b the env survives a blank confirmation" \
         || bad "W6b the env survives a blank confirmation"
     OUT=$(printf 'y\n' | "${FENV[@]}" "$FISH" -c 'source $NEXUSHELL_HOME/nexushell.fish; venvrm wiztwo')
     has "W6c y confirms the deletion" "$OUT" "Deleted:"
-    [ ! -d "$H/.virtualenvs/wiztwo" ] && ok "W6d the env is gone after y" \
+    [ ! -d "$P2/venv" ] && ok "W6d the env is gone after y" \
         || bad "W6d the env is gone after y"
 
     # W7 the active env cannot be removed; deactivate clears the way
-    OUT=$(frun 'venv wizdemo >/dev/null; venvrm wizdemo </dev/null')
+    OUT=$(cd "$P1" && frun 'venv wizdemo >/dev/null; venvrm wizdemo </dev/null')
     has "W7a removing the active env is refused" "$OUT" "is active. Run 'deactivate' first."
-    OUT=$(frun 'venv wizdemo >/dev/null; deactivate; set -q VIRTUAL_ENV; echo rc=$status')
+    OUT=$(cd "$P1" && frun 'venv wizdemo >/dev/null; deactivate; set -q VIRTUAL_ENV; echo rc=$status')
     eq "W7b deactivate clears VIRTUAL_ENV" "$OUT" "rc=1"
 
-    # W8 reserved names and usage, same as bash
-    OUT=$(frun 'venv list')
+    # W8 reserved names, no-name local env, overwrite refusal, no ~/.virtualenvs creation, outside-$HOME scan
+    OUT=$(cd "$P1" && frun 'venv list')
     has "W8a the reserved name is refused" "$OUT" "is reserved. Pick another name."
-    OUT=$(frun 'venv'); has "W8b no name prints the usage" "$OUT" "usage: venv <name>"
+    P3="$H/proj-noname"; mkdir -p "$P3"
+    OUT=$(cd "$P3" && frun 'venv >/dev/null; echo "$VIRTUAL_ENV"; fish_prompt | string collect')
+    has "W8b no-name venv creates ./venv named after project folder" "$OUT" "$P3/venv"
+    eq "W8c no-name venv shows project folder marker in prompt" \
+       "$(count_of "$OUT" '(proj-noname)')" "1"
+    OUT=$(cd "$P1" && frun 'venv othername')
+    has "W8d existing ./venv is refused plainly, never overwritten" "$OUT" "already exists"
+    [ ! -d "$H/.virtualenvs" ] \
+        && ok "W8e wizard does not create ~/.virtualenvs on startup" \
+        || bad "W8e wizard does not create ~/.virtualenvs on startup"
+    POUT="$T/outside-proj"; mkdir -p "$POUT"
+    OUT=$(cd "$POUT" && frun 'venv outsideenv >/dev/null; venvls')
+    has "W8f scan includes \$PWD for envs outside \$HOME" "$OUT" "outsideenv"
 
     # W9 the inherited road: fish launched with a venv already active
     # (VIRTUAL_ENV preset, the face switched on in config.fish) shows

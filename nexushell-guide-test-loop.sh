@@ -86,9 +86,12 @@ if [ -n "$FISH" ]; then
     [ -f "$HA/.nexushell/nexushell-station.py" ] \
         && ok "G1j the sixth program file (nexushell-station.py) is copied in" \
         || bad "G1j the sixth program file (nexushell-station.py) is copied in"
-    [ -f "$HA/.virtualenvs/NexuShell/bin/activate" ] \
-        && ok "G5a starter environment NexuShell is created" \
-        || bad "G5a starter environment NexuShell is created"
+    [ -f "$HA/.nexushell/starter/venv/bin/activate" ] \
+        && ok "G5a starter environment NexuShell is created at ~/.nexushell/starter/venv" \
+        || bad "G5a starter environment NexuShell is created at ~/.nexushell/starter/venv"
+    [ ! -e "$SRC/venv" ] \
+        && ok "G5c guide leaves no venv inside the repository checkout" \
+        || bad "G5c guide leaves no venv inside the repository checkout"
     eq "G5b the finale list contains NexuShell" \
        "$(printf '%s\n' "$OUT" | grep -c -x 'NexuShell')" "1"
 
@@ -131,9 +134,9 @@ eq "G2a fish-absent no-run exits 0" "$RC" "0"
 has "G2c the later line is printed" "$OUT" "Later, any time:"
 eq "G2d the rest of setup completes (bash block added)" \
    "$(grep -c '^# >>> nexushell >>>$' "$HB/.bashrc")" "1"
-[ -f "$HB/.virtualenvs/NexuShell/bin/activate" ] \
-    && ok "G2e the starter environment is still created" \
-    || bad "G2e the starter environment is still created"
+[ -f "$HB/.nexushell/starter/venv/bin/activate" ] \
+    && ok "G2e the starter environment is still created at ~/.nexushell/starter/venv" \
+    || bad "G2e the starter environment is still created at ~/.nexushell/starter/venv"
 
 # ---------------------------------------------------------------
 # G3 - fish absent, yes at #1, wrong second answer: no install
