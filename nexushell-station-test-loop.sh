@@ -136,6 +136,18 @@ OUT=$(post /env-remove '{"name":"made-env","confirm":"made-env"}')
 has "S4f removal with the typed name lands" "$OUT" '"exit": 0'
 [ -d "$H/.virtualenvs/made-env" ] && bad "S4g the env is gone" || ok "S4g the env is gone"
 
+LOCALPROJ="$H/local-project"; mkdir -p "$LOCALPROJ"
+OUT=$(post /env-create "{\"name\":\"local-env\",\"dir\":\"$LOCALPROJ\"}")
+has "S4h local project env create exit 0" "$OUT" '"exit": 0'
+[ -f "$LOCALPROJ/venv/bin/activate" ] && ok "S4i local env created at <project>/venv" || bad "S4i local env created at <project>/venv"
+OUT=$(post /env-create "{\"name\":\"other-env\",\"dir\":\"$LOCALPROJ\"}")
+has "S4j existing <project>/venv refused" "$OUT" '"exit": 1'
+PAGE=$(curl -sS -b "$CJ" "$BASE/")
+has "S4k local env discovered on Station page by pyvenv.cfg prompt" "$PAGE" "local-env"
+OUT=$(post /env-remove '{"name":"local-env","confirm":"local-env"}')
+has "S4l local env removal lands" "$OUT" '"exit": 0'
+[ -d "$LOCALPROJ/venv" ] && bad "S4m local env dir removed" || ok "S4m local env dir removed"
+
 # ---------------------------------------------------------------
 # S5 - launched terminal: not-found branch, construction proof,
 # a real launch through a fake ptyxis on PATH, the proof that

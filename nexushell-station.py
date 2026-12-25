@@ -148,16 +148,75 @@ def station_home():
     return engine_mod.home()
 
 
+_GENERIC_VENV_NAMES = ("venv", "env", ".venv", "virtualenv")
+_RESERVED_VENV_NAMES = ("list", "venv", "venvrm", "venvls", "deactivate", "activate", "")
+
+
 def venv_home():
     return os.path.join(os.path.expanduser("~"), ".virtualenvs")
 
 
+def venv_search_dirs():
+    home = os.path.expanduser("~")
+    return [
+        os.path.join(home, ".virtualenvs"),
+        os.path.join(home, "venvs"),
+        home,
+    ]
+
+
+def _venv_cfg_prompt(env_path):
+    cfg = os.path.join(env_path, "pyvenv.cfg")
+    if not os.path.isfile(cfg):
+        return None
+    try:
+        with open(cfg, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.match(r"^\s*prompt\s*=\s*(.*)$", line)
+                if m:
+                    val = m.group(1).strip()
+                    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                        val = val[1:-1]
+                    if val:
+                        return val
+    except OSError:
+        return None
+    return None
+
+
+def _venv_name_for_path(env_path):
+    base = os.path.basename(env_path)
+    if base in _GENERIC_VENV_NAMES:
+        return _venv_cfg_prompt(env_path) or os.path.basename(os.path.dirname(env_path))
+    return base
+
+
+def scan_envs():
+    """Return {display_name: env_path} matching venv-wizard rules across
+    legacy central folders and local project venvs under $HOME."""
+    found = {}
+    for root in venv_search_dirs():
+        if not os.path.isdir(root):
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d != ".git")
+            if os.path.basename(dirpath) == "bin" and "activate" in filenames:
+                env_path = os.path.dirname(dirpath)
+                name = _venv_name_for_path(env_path)
+                if name in _RESERVED_VENV_NAMES or name in found:
+                    continue
+                found[name] = env_path
+    return found
+
+
+def resolve_env(name):
+    if not name:
+        return None
+    return scan_envs().get(name)
+
+
 def list_envs():
-    base = venv_home()
-    if not os.path.isdir(base):
-        return []
-    return sorted(d for d in os.listdir(base)
-                  if os.path.isdir(os.path.join(base, d)))
+    return sorted(scan_envs().keys())
 
 
 def face_path():
@@ -292,7 +351,7 @@ def write_launcher_rc(env_name=None, capture_name=None):
     shell has finished reading it, the file is tiny, and it
     holds only paths - never secrets. Owner-only, like the
     rest of the station home."""
-    env_dir = os.path.join(venv_home(), env_name) if env_name else None
+    env_dir = resolve_env(env_name) if env_name else None
     path = os.path.join(station_home(),
                         launcher_rc_name(env_name, capture_name))
     with open(path, "w", encoding="utf-8") as f:
@@ -337,7 +396,7 @@ def write_launcher_fish(env_name=None, capture_name=None):
     """Write the fish launcher file for this launch and return
     its path. Kept, not cleaned up, for the same reason as the
     bash launcher rc - see write_launcher_rc."""
-    env_dir = os.path.join(venv_home(), env_name) if env_name else None
+    env_dir = resolve_env(env_name) if env_name else None
     path = os.path.join(station_home(),
                         launcher_fish_name(env_name, capture_name))
     with open(path, "w", encoding="utf-8") as f:
@@ -639,7 +698,9 @@ def page_main():
 
     # Environments
     b.append("<h2>Environments</h2>")
-    b.append(f"<p class='note'>Environments live in {esc(venv_home())}. "
+    b.append("<p class='note'>Lists local project environments (<code>./venv</code> "
+             "with names read from <code>pyvenv.cfg</code> or their project folder) "
+             f"and legacy central environments under {esc(venv_home())}. "
              "The station manages environments; your terminal activates "
              "them. A page cannot reach into an open shell. To activate, "
              "run the wizard command in your terminal (copy buttons "
@@ -951,7 +1012,12 @@ class StationHandler(BaseHTTPRequestHandler):
 
     def _post_env_create(self, data):
         name = data.get("name") or ""
-        argv_display = f"python3 -m venv {os.path.join(venv_home(), name)}"
+        project_dir = (data.get("dir") or "").strip()
+        if project_dir:
+            target = os.path.join(os.path.abspath(os.path.expanduser(project_dir)), "venv")
+        else:
+            target = os.path.join(venv_home(), name)
+        argv_display = f"python3 -m venv --prompt {name} {target}"
         if not NAME_RE.match(name):
             self._json(200, {"command": argv_display, "stdout": "",
                              "stderr": "refused - an environment name is "
@@ -959,15 +1025,18 @@ class StationHandler(BaseHTTPRequestHandler):
                                        "1-41 chars, starting with a letter "
                                        "or digit", "exit": 1})
             return
-        target = os.path.join(venv_home(), name)
+        if project_dir and not os.path.isdir(os.path.dirname(target)):
+            self._json(200, {"command": argv_display, "stdout": "",
+                             "stderr": f"refused - project folder does not exist: "
+                                       f"{os.path.dirname(target)}", "exit": 1})
+            return
         if os.path.exists(target):
             self._json(200, {"command": argv_display, "stdout": "",
-                             "stderr": f"refused - the environment "
-                                       f"\"{name}\" already exists",
+                             "stderr": f"refused - {target} already exists",
                              "exit": 1})
             return
         python3 = shutil.which("python3") or sys.executable
-        proc = subprocess.run([python3, "-m", "venv", target],
+        proc = subprocess.run([python3, "-m", "venv", "--prompt", name, target],
                               capture_output=True, text=True, timeout=600)
         self._json(200, {"command": argv_display, "stdout": proc.stdout,
                          "stderr": proc.stderr, "exit": proc.returncode})
@@ -984,8 +1053,8 @@ class StationHandler(BaseHTTPRequestHandler):
                                        "name into the confirm field first",
                              "exit": 1})
             return
-        target = os.path.join(venv_home(), name)
-        if not NAME_RE.match(name) or not os.path.isdir(target):
+        target = resolve_env(name) if NAME_RE.match(name) else None
+        if not target or not os.path.isdir(target):
             self._json(200, {"command": shown, "stdout": "",
                              "stderr": f"refused - there is no environment "
                                        f"\"{name}\"", "exit": 1})
